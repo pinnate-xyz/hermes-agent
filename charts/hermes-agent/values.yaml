@@ -1,0 +1,137 @@
+# Default values for hermes-agent.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+replicaCount: 1
+
+image:
+  repository: hermes-agent
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# ServiceAccount is not strictly required but included for completeness.
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  # Required to ensure the mounted volume has the correct permissions for the hermes user (UID 10000)
+  fsGroup: 10000
+
+securityContext:
+  # The s6-overlay PID 1 launcher starts as root to perform initialization (permissions, seeding)
+  # and then drops privileges to the 'hermes' user (UID 10000).
+  # If your cluster enforces strict non-root policies (runAsNonRoot: true), you must set runAsUser: 10000
+  # and configure appropriate volume write permissions.
+  runAsUser: 0
+  privileged: false
+  allowPrivilegeEscalation: true
+
+# The default setup runs the Gateway and the Dashboard inside a single Pod (as separate containers or processes).
+# This is highly recommended because they share the SQLite state database on the persistent volume.
+# If they were run as separate Pods/Deployments, they would require ReadWriteMany (RWX) storage (like NFS or EFS).
+# By running them in a single Pod, a standard ReadWriteOnce (RWO) Persistent Volume Claim can be used.
+
+# Persistence configuration
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 10Gi
+  existingClaim: ""
+  mountPath: /opt/data
+
+# Configured environment variables (non-sensitive)
+env:
+  - name: HERMES_UID
+    value: "10000"
+  - name: HERMES_GID
+    value: "10000"
+  - name: HERMES_DISABLE_LAZY_INSTALLS
+    value: "1"
+
+# Credentials/Secrets (API keys, tokens).
+# These will be mapped to a Kubernetes Secret and injected as environment variables.
+secrets:
+  # Example secret settings:
+  # OPENROUTER_API_KEY: "your-openrouter-key"
+  # ANTHROPIC_API_KEY: "your-anthropic-key"
+  # GEMINI_API_KEY: "your-gemini-key"
+  # TELEGRAM_BOT_TOKEN: "your-telegram-token"
+  # SLACK_BOT_TOKEN: "your-slack-token"
+
+# Component configurations
+gateway:
+  enabled: true
+  # Command override for the gateway container
+  command: ["gateway", "run"]
+
+dashboard:
+  enabled: true
+  port: 9119
+  host: "0.0.0.0" # Bind to 0.0.0.0 to allow Kubernetes Service mapping
+  # Command override for the dashboard container
+  command: ["dashboard", "--host", "0.0.0.0", "--port", "9119", "--no-open"]
+
+apiServer:
+  enabled: false
+  port: 8642
+  host: "0.0.0.0"
+  # Key is mandatory for authentication if the API server is enabled
+  key: ""
+  modelName: "hermes"
+
+# Kubernetes Service Configuration
+service:
+  type: ClusterIP
+  # Separate port mappings for dashboard and API server
+  dashboardPort: 9119
+  apiServerPort: 8642
+
+# Ingress Configuration
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: hermes.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+          # Target dashboard or apiServer depending on ingress setup
+          targetPort: dashboard
+  tls: []
+  #  - secretName: hermes-tls
+  #    hosts:
+  #      - hermes.local
+
+resources:
+  # Set container resource limits and requests. We recommend keeping these
+  # reasonable as Hermes runs inference on remote APIs but local indexing/TUI is active.
+  limits:
+    cpu: 1000m
+    memory: 2Gi
+  requests:
+    cpu: 250m
+    memory: 1Gi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
