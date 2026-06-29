@@ -1,0 +1,16 @@
+apiVersion: v2
+name: hermes-agent
+description: A Helm chart for deploying Hermes Agent to Kubernetes (supporting CLI, TUI, Gateway, and Dashboard)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - hermes
+  - agent
+  - ai
+  - kubernetes
+  - gateway
+  - dashboard
+home: https://github.com/NousResearch/hermes-agent
+sources:
+  - https://github.com/NousResearch/hermes-agent
